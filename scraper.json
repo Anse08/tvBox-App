@@ -1,0 +1,68 @@
+// الرابط المستهدف
+final String ramadanUrl = "https://asd.pics/category/مسلسلات-رمضان/ramadan-series-2026/"; 
+final androidx.recyclerview.widget.RecyclerView rv2 = (androidx.recyclerview.widget.RecyclerView) findViewById(getResources().getIdentifier("recyclerview2", "id", getPackageName()));
+
+new Thread(new Runnable() {
+    @Override
+    public void run() {
+        try {
+            // اتصال نظيف مع وكيل مستخدم قياسي
+            org.jsoup.nodes.Document doc = org.jsoup.Jsoup.connect(ramadanUrl)
+                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+                .timeout(20000)
+                .get();
+
+            // استهداف العناصر بناءً على الفحص الناجح السابق
+            org.jsoup.select.Elements elements = doc.select("a.movie-item, .movie__block, .MovieBlock, a[href*='/مسلسل']"); 
+            final java.util.ArrayList<java.util.HashMap<String, Object>> ramadanList = new java.util.ArrayList<>();
+
+            for (org.jsoup.nodes.Element el : elements) {
+                java.util.HashMap<String, Object> map = new java.util.HashMap<>();
+                
+                // 1. استخراج العنوان
+                String title = el.attr("title");
+                if (title.isEmpty()) title = el.select(".movie__title").text().trim();
+                
+                // 2. استخراج الرابط (المفتاح: url)
+                String link = el.attr("abs:href");
+
+                // 3. استخراج الصورة (المفتاح: img و poster)
+                org.jsoup.nodes.Element img = el.selectFirst("img");
+                String posterUrl = "";
+                if (img != null) {
+                    posterUrl = img.hasAttr("data-src") ? img.attr("abs:data-src") : img.attr("abs:src");
+                }
+
+                // إضافة المسلسل للقائمة فقط إذا اكتملت بياناته الأساسية
+                if (!link.isEmpty() && !posterUrl.isEmpty()) {
+                    map.put("title", title.isEmpty() ? "مسلسل رمضان" : title);
+                    map.put("url", link);
+                    map.put("img", posterUrl); 
+                    map.put("poster", posterUrl); 
+                    map.put("story", ""); // فارغ حسب طلبك السابق
+                    
+                    // منع تكرار العناصر
+                    boolean exists = false;
+                    for(java.util.HashMap<String, Object> item : ramadanList) {
+                        if(item.get("url").equals(link)) { exists = true; break; }
+                    }
+                    if(!exists) ramadanList.add(map);
+                }
+            }
+
+            // تحديث الواجهة في الخيط الرئيسي
+            runOnUiThread(() -> {
+                if (ramadanList.size() > 0) {
+                    Arebsed.clear();
+                    Arebsed.addAll(ramadanList);
+                    if (rv2 != null && rv2.getAdapter() != null) {
+                        rv2.getAdapter().notifyDataSetChanged();
+                    }
+                }
+            });
+
+        } catch (Exception e) {
+            // صامت: لا توجد رسائل خطأ أو طباعة ملفات
+        }
+    }
+}).start();
